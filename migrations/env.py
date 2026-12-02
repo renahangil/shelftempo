@@ -13,7 +13,9 @@ if context.is_offline_mode():
 else:
     url = os.environ.get("SHELFTEMPO_MIGRATION_DATABASE_URL")
     if not url:
-        raise RuntimeError("Set SHELFTEMPO_MIGRATION_DATABASE_URL for online migrations")
+        raise RuntimeError(
+            "Set SHELFTEMPO_MIGRATION_DATABASE_URL for online migrations"
+        )
     engine = create_engine(url, poolclass=pool.NullPool)
     try:
         with engine.connect() as connection:

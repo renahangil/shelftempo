@@ -49,7 +49,8 @@ def upgrade():
         sa.Column("label", sa.Text(), nullable=False),
         sa.PrimaryKeyConstraint("release_version", "stock_code", name="pk_product"),
         sa.ForeignKeyConstraint(
-            ["release_version"], ["serving.dataset_release.version"],
+            ["release_version"],
+            ["serving.dataset_release.version"],
             name="fk_product_release",
         ),
         schema=SCHEMA,

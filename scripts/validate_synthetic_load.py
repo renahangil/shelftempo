@@ -8,8 +8,18 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures" / "synthetic_load"
 COMPOSE = ["docker", "compose", "--project-name", "shelftempo-test"]
 PSQL = COMPOSE + [
-    "exec", "-T", "postgres", "psql", "-X", "-qAt",
-    "-v", "ON_ERROR_STOP=1", "-U", "shelftempo_test", "-d", "shelftempo_test",
+    "exec",
+    "-T",
+    "postgres",
+    "psql",
+    "-X",
+    "-qAt",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-U",
+    "shelftempo_test",
+    "-d",
+    "shelftempo_test",
 ]
 EXPECTED = "A|2026-12-02|5"
 
@@ -37,8 +47,21 @@ def expect(result, expected):
 
 def aggregate_parquet():
     csv = run(
-        ["docker", "run", "--rm", "-i", "--pull", "never", "--network", "none",
-         "--entrypoint", "duckdb", "duckdb:1.5.6-ivybridge", "-bail", "-csv"],
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-i",
+            "--pull",
+            "never",
+            "--network",
+            "none",
+            "--entrypoint",
+            "duckdb",
+            "duckdb/duckdb:1.5.6",
+            "-bail",
+            "-csv",
+        ],
         sql_file("aggregate.sql"),
     )
     expect(csv, "sku,sale_date,units\nA,2026-12-02,5")
@@ -56,8 +79,10 @@ def main():
     downgrade = sql_file("downgrade.sql")
     exists = "SELECT to_regclass('smoke.daily_sales') IS NOT NULL;"
     try:
-        run(COMPOSE + ["up", "--detach", "--wait", "--wait-timeout", "45",
-                       "--pull", "never"])
+        run(
+            COMPOSE
+            + ["up", "--detach", "--wait", "--wait-timeout", "45", "--pull", "never"]
+        )
         expect(run(PSQL, "SELECT current_database();"), "shelftempo_test")
         expect(run(PSQL, exists), "f")
         run(PSQL + ["--single-transaction", "-f", "-"], upgrade)
@@ -79,10 +104,13 @@ ON CONFLICT (sku, sale_date) DO UPDATE SET units = EXCLUDED.units;
 """
         for attempt in (1, 2):
             run(PSQL + ["--single-transaction", "-f", "-"], load)
-            expect(run(PSQL, "SELECT sku, sale_date, units FROM smoke.daily_sales;"),
-                   EXPECTED)
-            expect(run(PSQL, "SELECT count(*), sum(units) FROM smoke.daily_sales;"),
-                   "1|5")
+            expect(
+                run(PSQL, "SELECT sku, sale_date, units FROM smoke.daily_sales;"),
+                EXPECTED,
+            )
+            expect(
+                run(PSQL, "SELECT count(*), sum(units) FROM smoke.daily_sales;"), "1|5"
+            )
             print(f"Load {attempt}: one row, five units ({EXPECTED})", flush=True)
         run(PSQL + ["--single-transaction", "-f", "-"], downgrade)
         expect(run(PSQL, exists), "f")
