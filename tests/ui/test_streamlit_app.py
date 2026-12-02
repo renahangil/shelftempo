@@ -11,4 +11,7 @@ def test_baseline_renders():
 
     assert not app.exception
     assert [title.value for title in app.title] == ["ShelfTempo"]
+    assert [block.value for block in app.markdown] == [
+        "Inventory replenishment policy simulator."
+    ]
     assert "This preview is running." in app.info[0].value
