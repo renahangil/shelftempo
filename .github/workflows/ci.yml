@@ -26,13 +26,13 @@ jobs:
         run: |
           uv venv --python "$(command -v python)" .venv
           uv pip install -r requirements.txt
-          .venv/bin/python -I -c "import shelftempo"
+          .venv/bin/python -I -c "import shelftempo, streamlit"
       - name: Install CI tools
         run: uv pip install -r requirements-ci.txt
       - name: Check lint and formatting
         run: |
-          .venv/bin/python -m ruff check src scripts tests migrations
-          .venv/bin/python -m ruff format --check src scripts tests migrations
+          .venv/bin/python -m ruff check streamlit_app.py src scripts tests migrations
+          .venv/bin/python -m ruff format --check streamlit_app.py src scripts tests migrations
       - name: Prepare disposable database images
         run: |
           docker compose pull
