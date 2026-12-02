@@ -9,5 +9,8 @@ description = "Inventory replenishment policy simulator"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+migrations = ["alembic==1.20.1", "psycopg[binary]>=3.2,<4"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
