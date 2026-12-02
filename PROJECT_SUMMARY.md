@@ -20,13 +20,16 @@ See [PP-5](https://renahangil.atlassian.net/browse/PP-5) for the preflight
 evidence and [PP-3](https://renahangil.atlassian.net/browse/PP-3) for the
 foundation work.
 
-## Remaining foundation work
+The integrated CI checks a clean install, the preview, the serving migration,
+and two synthetic loads into a disposable PostgreSQL database. See
+[PP-11](https://renahangil.atlassian.net/browse/PP-11) for the CI evidence.
 
-The next integration check will start isolated PostgreSQL from a fresh clone,
-apply migrations, and publish synthetic Parquet data through DuckDB twice.
-Compare SKU/date keys, row counts, and unit totals after both loads. The
-package, full data import, simulator, and hosted application each require
-their own acceptance checks.
+## Next data engineering work
+
+The data engineering phase will profile the workbook, produce versioned
+Parquet and daily aggregates, and reconcile the local serving release. The
+full data import, simulator, and public release have their own acceptance
+checks.
 
 Preflight Neon connectivity covered the existing role and connection routes.
 Staging isolation and serving-table access for a dedicated reader will be

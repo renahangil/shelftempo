@@ -23,7 +23,7 @@ point, and the Phase 1A artifacts in `docs/validation/neon/`.
    If the branch has no key, search by component, parent, and intended outcome
    before creating a Task. Phases 0 and 1 use
    [PP-3](https://renahangil.atlassian.net/browse/PP-3). Use
-   `docs/JIRA_PROMPTS_PP.md` once available.
+   [the Jira templates](docs/JIRA_PROMPTS_PP.md).
 4. Resume from the last verified result. Check the working-tree diff and
    recorded blockers before repeating work. If Jira is unavailable, keep a
    private record of pending updates and continue independent local work.
@@ -42,9 +42,10 @@ pause publication and review the exposure with the owner.
 ## Implement and verify
 
 - Work on a short-lived Task branch from current `main`, using the real Jira
-  key, and review through a PR into `main`. Confirm the Streamlit deployment
-  branch before the first push. Honor the owner's root README-only exception
-  on `main` and the plan's staging and production promotion gates.
+  key, and submit every change to `main` through a PR, including changes
+  limited to the root `README.md`. The post-merge CI skips root README-only
+  changes. Confirm the Streamlit deployment branch before the first push and
+  follow the plan's staging and production promotion gates.
 - Use the repository's documented install and test commands as they become
   available. Run the Ruff check and format check over the paths listed in
   `.github/workflows/ci.yml`, then run `python -m pytest -q tests`.
