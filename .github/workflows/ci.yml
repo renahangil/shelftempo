@@ -1,0 +1,41 @@
+name: ShelfTempo CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+
+permissions:
+  contents: read
+
+jobs:
+  validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13.18'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.13.7'
+          enable-cache: false
+      - name: Install and import the deployment package
+        run: |
+          uv venv --python "$(command -v python)" .venv
+          uv pip install -r requirements.txt
+          .venv/bin/python -I -c "import shelftempo, streamlit"
+      - name: Install CI tools
+        run: uv pip install -r requirements-ci.txt
+      - name: Check lint and formatting
+        run: |
+          .venv/bin/python -m ruff check streamlit_app.py src scripts tests migrations
+          .venv/bin/python -m ruff format --check streamlit_app.py src scripts tests migrations
+      - name: Prepare disposable database images
+        run: |
+          docker compose pull
+          docker pull duckdb/duckdb:1.5.6
+      - name: Run tests
+        run: .venv/bin/python -m pytest -q tests
