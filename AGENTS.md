@@ -46,13 +46,14 @@ pause publication and review the exposure with the owner.
   branch before the first push. Honor the owner's root README-only exception
   on `main` and the plan's staging and production promotion gates.
 - Use the repository's documented install and test commands as they become
-  available. Once development dependencies and suites exist, run `ruff check .`,
-  `ruff format --check .`, and `python -m pytest` from the repository root.
+  available. Run the Ruff check and format check over the paths listed in
+  `.github/workflows/ci.yml`, then run `python -m pytest -q tests`.
   For database tests, use the disposable `shelftempo-test` Compose project,
   temporary Parquet paths, and synthetic fixtures. Verify migrations and repeat
   loads without writing to the existing development or cloud data.
 - The Phase 1A Neon checks are interactive, read-only validation artifacts.
-  Their prerequisites and commands are in [the Neon validation guide](docs/validation/neon/README.md).
+  Their prerequisites and commands are in the local guide at
+  `docs/validation/neon/README.md` when the Phase 1A artifacts are available.
   Run them only with an authorized connection. Review the original evidence
   in [PP-5](https://renahangil.atlassian.net/browse/PP-5).
 
