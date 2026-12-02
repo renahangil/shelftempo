@@ -14,4 +14,5 @@ uv run --no-sync streamlit run streamlit_app.py
 ```
 
 See [the project summary](PROJECT_SUMMARY.md) for the verified foundation and
-remaining work.
+remaining work. See [the accessibility plan](ACCESSIBILITY.md) for the
+keyboard, screen-reader, and contrast checks planned for the simulator.
