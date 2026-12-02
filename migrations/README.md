@@ -1,11 +1,12 @@
 # Serving migrations
 
 Install the migration tools from the repository root with
-`python -m pip install ".[migrations]"`. With the PostgreSQL test image
-available locally, run `python scripts/validate_serving_migration.py`.
+`python -m pip install ".[migrations]"`. With the PostgreSQL and DuckDB test
+images available locally, run `python scripts/validate_serving_migration.py`.
 The validator renders Alembic SQL and applies it through `psql` in the
 disposable `shelftempo-test` Compose project. It requires that project to be
-stopped before starting.
+stopped before starting. It loads the same DuckDB aggregate twice from a
+synthetic Parquet fixture and checks the serving key, row count, and totals.
 
 Generate PostgreSQL SQL without connecting to a database:
 

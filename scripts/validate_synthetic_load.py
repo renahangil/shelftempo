@@ -35,7 +35,7 @@ def expect(result, expected):
         raise RuntimeError(f"Expected {expected!r}, got {result!r}")
 
 
-def main():
+def aggregate_parquet():
     csv = run(
         ["docker", "run", "--rm", "-i", "--pull", "never", "--network", "none",
          "--entrypoint", "duckdb", "duckdb:1.5.6-ivybridge", "-bail", "-csv"],
@@ -43,6 +43,11 @@ def main():
     )
     expect(csv, "sku,sale_date,units\nA,2026-12-02,5")
     print("DuckDB Parquet aggregate: A,2026-12-02,5", flush=True)
+    return csv
+
+
+def main():
+    csv = aggregate_parquet()
 
     if run(COMPOSE + ["ps", "--all", "--quiet"]):
         raise RuntimeError("The disposable Compose project already has containers")
