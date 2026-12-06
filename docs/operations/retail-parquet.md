@@ -36,3 +36,29 @@ compares the regenerated file and reconciliation against it. A regenerated
 file with equivalent rows and a different encoding can pass a logical
 comparison. A difference in records or totals fails the command. A candidate
 that fails validation cannot replace an existing release.
+
+## Build the daily sales aggregate
+
+Run the DuckDB aggregation against the approved transaction release after
+the source Parquet and its manifest are available locally.
+
+```powershell
+& .venv/Scripts/python.exe scripts/build_daily_sales.py
+```
+
+The query in `scripts/sql/build_daily_sales.sql` reads the transaction
+Parquet and builds a calendar from each SKU's first eligible sale through
+its last. A day inside the source boundaries is covered when at least one
+SKU has an eligible sale. Days without retailer activity and both source
+boundaries are unavailable. Quantities observed on the boundaries remain in
+the output. The `is_covered` field distinguishes an unavailable zero from
+a covered zero. Cancellation units remain in the input audit and
+`units_returned` records only independently identified physical returns.
+
+The builder writes `daily_sales.parquet` and `manifest.json` under a
+versioned directory in `data/processed/daily/`. The manifest links the
+transaction release and records the SQL revision, checksum, output schema,
+coverage counts, and eligible units. Validation compares sales units by SKU
+and date with the input Parquet and checks daily key uniqueness, calendar
+spans, and coverage flags. Run the same command twice to verify the repeat
+against the first validated release.
