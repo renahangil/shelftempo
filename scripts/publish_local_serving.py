@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory, TemporaryFile
 
+from shelftempo.local_postgres import CONTAINER, DATABASE, PSQL, variables
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLISH_SQL = ROOT / "scripts/sql/publish_local_serving.sql"
@@ -18,23 +19,6 @@ DAILY_VERSION = (
     "online-retail-ii-bcbe73b35f5b-6d919559d38e-daily-288c4cdb5091-e870f8ef5b96"
 )
 MIGRATION_REVISION = "0001_create_serving"
-CONTAINER = "shelftempo-serving"
-DATABASE = "shelftempo_serving"
-PSQL = [
-    "docker",
-    "exec",
-    "-i",
-    CONTAINER,
-    "psql",
-    "-X",
-    "-qAt",
-    "-v",
-    "ON_ERROR_STOP=1",
-    "-U",
-    DATABASE,
-    "-d",
-    DATABASE,
-]
 DAILY_SELECT = """
     stock_code, sale_date, units_sold, units_returned, is_covered::int AS is_covered
 """
@@ -67,12 +51,6 @@ class Release:
 
     def psql_variables(self):
         return variables(**vars(self), release_version=self.version)
-
-
-def variables(**values):
-    return [
-        part for name, value in values.items() for part in ("-v", f"{name}={value}")
-    ]
 
 
 def file_sha256(path):

@@ -17,6 +17,19 @@ uv pip install -r requirements.txt
 uv run --no-sync streamlit run streamlit_app.py
 ```
 
+To browse historical sales from the validated release in the existing local
+serving container, run the preview on loopback from PowerShell:
+
+```powershell
+$env:SHELFTEMPO_LOCAL_SERVING = '1'
+uv run --no-sync streamlit run streamlit_app.py --server.address 127.0.0.1
+```
+
+This mode uses Docker Desktop and the local `shelftempo-serving` container
+described in the [local database runbook](docs/operations/local-databases.md).
+Select a SKU and an inclusive range of up to 366 days. The sales table shows
+eligible units, including covered zeros, and marks unavailable dates explicitly.
+
 See [the project summary](PROJECT_SUMMARY.md) for the verified foundation and
 remaining work. See [the accessibility plan](ACCESSIBILITY.md) for the
 keyboard, screen-reader, and contrast checks planned for the simulator.
