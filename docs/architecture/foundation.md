@@ -8,8 +8,8 @@ schema and run policy comparisons in memory.
 The initial Alembic revision defines the serving constraints and permits one
 validated active release. Release, product, and sale date form the daily
 lookup key. The synthetic test exercises the storage path twice against the
-same database. Phase 2 will specify source coverage, reconciliation, and the
-transactional import of real data.
+same database. The [data contract](data-contract.md) specifies eligibility,
+coverage, and source reconciliation for the real-data import.
 
 GitHub integrates changes in `main`; the existing Streamlit preview tracks
 `production`. Promote tested revisions only through the authorized release
