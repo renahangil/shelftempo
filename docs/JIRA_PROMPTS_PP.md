@@ -2,7 +2,8 @@
 
 Write Jira entries in Brazilian Portuguese. Use project PP and component
 ShelfTempo. Verify the parent before you create a Task and reuse existing cards
-that cover the same outcome.
+that cover the same outcome. Set the project owner, Renahan Gil, as the
+assignee when creating an Epic or Task in personal Jira.
 
 | Card | Fields to include |
 | --- | --- |

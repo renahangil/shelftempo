@@ -1,6 +1,10 @@
 """Validate serving migrations and repeat a synthetic load on disposable PostgreSQL."""
 
 import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from publish_local_serving import Release, active_release, publish
 
 from validate_synthetic_load import (
     COMPOSE,
@@ -32,6 +36,45 @@ def validate_repeat_load(csv):
         )
 
 
+def validate_transactional_publish():
+    run(
+        PSQL,
+        "UPDATE serving.dataset_release SET is_active = true WHERE version = 'synthetic';",
+    )
+    candidate = Release("synthetic-publisher", "b" * 64, "fixture", 2, 1, 5, 0, 1)
+    counts = """
+        SELECT count(*), sum(units_sold), count(*) FILTER (WHERE NOT is_covered)
+        FROM serving.daily_sales WHERE release_version = 'synthetic-publisher';
+    """
+    with TemporaryDirectory() as temporary:
+        products = Path(temporary) / "products.csv"
+        daily = Path(temporary) / "daily.csv"
+        products.write_bytes(b"A,Synthetic item\n")
+        daily.write_bytes(b"A,2026-12-02,5,0,1\nA,2026-12-03,0,0,0\n")
+        publish(PSQL, candidate, products, daily, interrupt=True)
+        expect(active_release(PSQL), "synthetic")
+        expect(run(PSQL, counts), "0||0")
+        expect(
+            run(
+                PSQL,
+                "SELECT COUNT(*) FROM serving.dataset_release WHERE version = 'synthetic-publisher';",
+            ),
+            "0",
+        )
+        print(
+            "Interrupted publication rolled back and preserved the previous active release",
+            flush=True,
+        )
+        for attempt in (1, 2):
+            publish(PSQL, candidate, products, daily)
+            expect(active_release(PSQL), candidate.version)
+            expect(run(PSQL, counts), "2|5|1")
+            print(
+                f"Transactional publication {attempt}: two rows, five units, one unavailable",
+                flush=True,
+            )
+
+
 def main():
     alembic = [sys.executable, "-m", "alembic"]
     upgrade = run(alembic + ["upgrade", "head", "--sql"])
@@ -59,6 +102,7 @@ def main():
             )
             if attempt == 2:
                 validate_repeat_load(csv)
+                validate_transactional_publish()
             run(PSQL, downgrade)
             expect(run(PSQL, schema_exists), "f")
             expect(run(PSQL, revision), "")
