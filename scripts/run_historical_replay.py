@@ -9,12 +9,11 @@ from decimal import Decimal
 
 from publish_local_serving import (
     DAILY_VERSION,
-    PSQL,
     local_psql,
-    variables,
     verify_target,
 )
 
+from shelftempo.local_postgres import PSQL, variables
 from shelftempo.simulation import (
     CostRates,
     DailyDemand,
