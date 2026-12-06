@@ -1,5 +1,6 @@
 """Check the preview and historical sales selection through Streamlit."""
 
+import json
 from datetime import date
 from pathlib import Path
 
@@ -58,6 +59,7 @@ def test_sales_selection_preserves_zero_and_signals_unavailable_days(monkeypatch
         "last_day": date(2026, 1, 5),
     }
     assert app.warning[0].value == "Sales data is unavailable for 2 of 4 days."
+    assert not app.button
     assert app.table[0].value["Eligible sales (units)"].tolist() == [
         "0",
         "Unavailable",
@@ -87,3 +89,67 @@ def test_database_unavailable(monkeypatch):
 
     assert not app.exception
     assert "local sales database is unavailable" in app.error[0].value
+
+
+def test_comparison_controls_and_result_views(monkeypatch):
+    monkeypatch.setenv("SHELFTEMPO_LOCAL_SERVING", "1")
+    first, last = date(2026, 1, 1), date(2026, 1, 2)
+
+    def read_json(query, **values):
+        if query == serving.CATALOG:
+            return {
+                "version": "fixture",
+                "products": [["A", "Product A", first.isoformat(), last.isoformat()]],
+            }
+        return [[first.isoformat(), 4, True], [last.isoformat(), 6, True]]
+
+    monkeypatch.setattr(serving, "_read_json", read_json)
+    app = AppTest.from_file(str(ENTRYPOINT)).run()
+    app.selectbox[0].set_value("A").run()
+    assert len(app.table) == 1
+
+    app.number_input(key="lead_time").set_value(1)
+    app.button[0].click().run()
+    assert not app.exception
+    assert app.table[1].value["Unit fill rate"].tolist() == ["100.00%", "100.00%"]
+    assert app.table[1].value["Modeled cost (currency units)"].tolist() == [
+        "7.25",
+        "7.00",
+    ]
+    timeline = app.table[2].value
+    chart = json.loads(app.get("plotly_chart")[0].proto.spec)["data"]
+    for trace in chart:
+        assert trace["x"] == timeline["Date"].tolist()
+        assert trace["y"] == timeline[f"{trace['name']} (units)"].tolist()
+    assert [trace["line"]["dash"] for trace in chart] == ["solid", "dash"]
+    assert [trace["y"] for trace in chart] == [[6, 13], [6, 12]]
+
+    app.radio[0].set_value("Table only").run()
+    assert not app.get("plotly_chart")
+    assert app.table[2].value.equals(timeline)
+    app.number_input(key="lead_time").set_value(2)
+    app.button[0].click().run()
+    assert not app.exception
+    assert app.radio[0].value == "Table only"
+    assert not app.get("plotly_chart")
+    assert app.table[2].value.iloc[-1].tolist() == [last.isoformat(), 0, 0]
+
+
+def test_zero_demand_displays_unavailable_fill_rates(monkeypatch):
+    monkeypatch.setenv("SHELFTEMPO_LOCAL_SERVING", "1")
+
+    def read_json(query, **values):
+        if query == serving.CATALOG:
+            return {
+                "version": "fixture",
+                "products": [["A", "Product A", "2026-01-01", "2026-01-01"]],
+            }
+        return [["2026-01-01", 0, True]]
+
+    monkeypatch.setattr(serving, "_read_json", read_json)
+    app = AppTest.from_file(str(ENTRYPOINT)).run()
+    app.selectbox[0].set_value("A").run()
+    app.button[0].click().run()
+
+    assert not app.exception
+    assert app.table[1].value["Unit fill rate"].tolist() == ["N/A", "N/A"]

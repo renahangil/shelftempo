@@ -1,11 +1,9 @@
 # ShelfTempo
 
 ShelfTempo is an inventory replenishment policy simulator in development.
-The current preview starts without database credentials.
-
-The simulator will answer when changing the replenishment policy improves
-service or reduces inventory. For example, two policies can be replayed on
-the same SKU history to compare stockouts and average stock.
+The local simulator replays two replenishment policies on the same SKU history
+to compare service, inventory, and modeled cost. The default preview starts
+without database credentials.
 
 ## Run the preview locally
 
@@ -29,6 +27,10 @@ This mode uses Docker Desktop and the local `shelftempo-serving` container
 described in the [local database runbook](docs/operations/local-databases.md).
 Select a SKU and an inclusive range of up to 366 days. The sales table shows
 eligible units, including covered zeros, and marks unavailable dates explicitly.
+Choose a fully covered range, adjust the shared and policy-specific inputs,
+and select **Run comparison**. Use **Results view** to choose **Chart and table**
+or **Table only**. Both options include the policy summary and daily inventory
+table.
 
 See [the project summary](PROJECT_SUMMARY.md) for the verified foundation and
 remaining work. See [the accessibility plan](ACCESSIBILITY.md) for the

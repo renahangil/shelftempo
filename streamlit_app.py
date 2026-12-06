@@ -5,12 +5,14 @@ from datetime import timedelta
 
 import streamlit as st
 
+from shelftempo.comparison_ui import show_comparison
 from shelftempo.serving import (
     MAX_WINDOW_DAYS,
     ServingUnavailable,
     load_catalog,
     load_window,
 )
+from shelftempo.simulation import DailyDemand
 
 
 def show_sales() -> None:
@@ -52,7 +54,7 @@ def show_sales() -> None:
         st.info("Select both a start and an end date.")
         return
     first_day, last_day = dates
-    if (last_day - first_day).days >= MAX_WINDOW_DAYS:
+    if not 0 <= (last_day - first_day).days < MAX_WINDOW_DAYS:
         st.warning(f"Choose a range of 1 to {MAX_WINDOW_DAYS} days.")
         return
 
@@ -64,7 +66,7 @@ def show_sales() -> None:
     unavailable = sum(day.units is None for day in days)
     if unavailable:
         st.warning(f"Sales data is unavailable for {unavailable} of {len(days)} days.")
-    st.table(
+    st.expander("Daily historical sales", expanded=bool(unavailable)).table(
         [
             {
                 "Date": day.day.isoformat(),
@@ -76,6 +78,13 @@ def show_sales() -> None:
         ],
         hide_index=True,
     )
+    if unavailable:
+        st.info("Choose a fully covered date range to run a comparison.")
+        return
+    demand = tuple(
+        DailyDemand(day.day, day.units) for day in days if day.units is not None
+    )
+    show_comparison(demand, stock_code, catalog.version)
 
 
 st.set_page_config(page_title="ShelfTempo")
