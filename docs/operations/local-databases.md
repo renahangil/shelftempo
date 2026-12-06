@@ -27,3 +27,35 @@ For automated verification, the root Compose file starts PostgreSQL 18 in
 `python scripts/validate_serving_migration.py` exercises migrations and
 repeat loading, then removes the disposable project. The GitHub Actions run
 and the preflight evidence in PP-5 cover the two environments.
+
+## Load the local serving release
+
+The real-data load uses a dedicated `shelftempo-serving` container and
+`shelftempo-serving-data` volume. It uses only the Unix socket inside the
+container. The container has no network and publishes no ports. Create it
+once with the locally available PostgreSQL image.
+
+```powershell
+docker run -d --pull never --name shelftempo-serving --label org.shelftempo.role=local-serving --network none --shm-size 256m --mount type=volume,source=shelftempo-serving-data,target=/var/lib/postgresql --env POSTGRES_DB=shelftempo_serving --env POSTGRES_USER=shelftempo_serving --env POSTGRES_HOST_AUTH_METHOD=trust --env 'POSTGRES_INITDB_ARGS=--auth-local=trust --auth-host=reject' pgvector/pgvector:pg18 postgres -c 'listen_addresses='
+```
+
+Run the publisher once PostgreSQL is ready and the daily release and its
+source transaction Parquet are available. The virtual environment needs
+the `ingestion` and `migrations` dependency groups.
+
+```powershell
+& .venv/Scripts/python.exe scripts/publish_local_serving.py --verify-repeat
+```
+
+The publisher checks the container, socket, database, Alembic revision, and
+input manifests. It applies the existing migration to an empty serving
+database. Product labels follow the contract using eligible transaction
+descriptions. The batch stages products and daily rows and verifies their
+values before switching the active release in the same transaction. It
+then reads back all committed daily keys and values, and verifies a bounded
+SKU/date lookup and its query plan. The repeat option verifies both loads
+against the daily Parquet. The report stays under `data/processed/serving/`.
+
+The PostgreSQL integration validator simulates a disconnect before commit
+with synthetic rows and verifies that the prior active release remains
+available.
