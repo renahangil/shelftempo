@@ -14,10 +14,14 @@ limitation for each run.
 
 ## Validation record
 
-The simulator journeys are pending implementation and testing. Browser and NVDA
-versions, measured contrast, and any observed limitations will be recorded here
-after validation. These checks cover the listed journeys and do not establish
-full WCAG conformance.
+The local simulator includes the **Results view** selector below the policy
+summary. **Chart and table** is the default. **Table only** keeps the same
+summary and daily values visible. The preference persists in the current
+session when the app reruns.
+
+Browser and NVDA versions, measured contrast, and any observed limitations
+will be recorded here after validation. These checks cover the listed journeys
+and do not establish full WCAG conformance.
 
 The public feedback route is pending confirmation. Verify its link before the
 first release.
