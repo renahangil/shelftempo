@@ -7,9 +7,12 @@ name = "shelftempo"
 version = "0.1.0"
 description = "Inventory replenishment policy simulator"
 requires-python = ">=3.11"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
+ingestion = ["duckdb==2.0.1", "openpyxl==3.1.5", "pyarrow==26.0.1"]
 migrations = ["alembic==1.20.1", "psycopg[binary]>=3.2,<4"]
 
 [tool.setuptools.packages.find]
