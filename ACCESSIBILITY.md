@@ -1,5 +1,22 @@
 # ShelfTempo accessibility
 
+## Functional specification
+
+The local comparison flow supports keyboard navigation and screen-reader
+reading. A visitor can select a SKU and identify the selected product, choose
+the date range using the keyboard calendar, and read and edit the lead time
+with its unit. If the selected range contains days without sales coverage, the
+app shows an alert with the number of unavailable days and prevents the
+comparison. The alert is readable immediately after the calendar control in
+the screen reader's browse order.
+
+For a fully covered range, **Run comparison** generates a results section with
+a heading and a text summary naming both policies and their unit fill rates.
+Visitors can use the results-view control to choose **Chart and table** or
+**Table only**. Both views include the same summary and daily table.
+
+## Acceptance checks
+
 The checks below define the first-release journeys. Run them on the local MVP
 and repeat them in staging. Record the commit, scenario, browser version,
 assistive technology version where applicable, observed result, and any
@@ -36,9 +53,19 @@ marker shapes distinguish the series without color. The checks used the
 [WCAG 2.2 text contrast criterion](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum)
 and [non-text contrast criterion](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast).
 
-The browser accessibility tree exposed the SKU and lead-time labels and the
-unavailable-date alert. The NVDA 2026.3.2 speech check remains pending. The
-observed browser roles and labels do not establish what NVDA announces.
+The end-to-end speech check passed with NVDA 2026.3.2 and Microsoft Edge
+158.0.4370.61 on Windows, using the browser's default accessibility settings.
+The Speech Viewer confirmed the selected SKU and product label, the lead-time
+label and value of three days after increasing the default of two, and the
+message for one unavailable day in an eleven-day range. After restoring the
+covered ten-day range and the two-day lead time, keyboard navigation by heading
+reached **Comparison results**.
+Reading the summary confirmed fill rates of 71.43% for periodic order-up-to and
+57.14% for reorder point with fixed lot. Use NVDA+Tab to repeat a focused label
+or value, and use the browse-mode arrows to read the alert and the summary.
+
+Firefox speech verification is pending. The results above apply to the tested
+local configuration. Repeat the journeys in staging before release.
 
 The public feedback route is pending confirmation. Verify its link before the
 first release.
