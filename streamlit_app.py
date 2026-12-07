@@ -16,9 +16,14 @@ from shelftempo.serving import (
 from shelftempo.simulation import DailyDemand
 
 
+@st.cache_data(ttl=60, max_entries=1, show_spinner=False)
+def load_remote_catalog():
+    return load_catalog()
+
+
 def show_sales() -> None:
     st.header("Historical sales")
-    catalog = load_catalog()
+    catalog = load_remote_catalog() if remote_serving else load_catalog()
     if catalog is None:
         st.info("No validated dataset release is active.")
         return

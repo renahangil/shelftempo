@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from shelftempo import serving
@@ -131,6 +132,33 @@ def test_remote_window_uses_bound_parameters_and_read_only_tls(monkeypatch):
         "first_day": first,
         "last_day": last,
     }
+
+
+def test_remote_catalog_is_cached_across_app_sessions(monkeypatch):
+    monkeypatch.setenv(serving.DATABASE_URL_ENV, "postgresql://fixture")
+    calls = []
+
+    def read_catalog(statement, **values):
+        assert statement == serving.CATALOG
+        calls.append(statement)
+        return {
+            "version": "cache-fixture",
+            "products": [
+                ["A", "Product A", "2026-01-01", "2026-01-05"],
+            ],
+        }
+
+    monkeypatch.setattr(serving, "_read_json", read_catalog)
+    st.cache_data.clear()
+    try:
+        for _ in range(2):
+            app = AppTest.from_file(str(ENTRYPOINT)).run()
+            assert not app.exception
+            assert not app.error
+            assert app.selectbox[0].options == ["A · Product A"]
+        assert len(calls) == 1
+    finally:
+        st.cache_data.clear()
 
 
 def test_remote_database_failure_is_sanitized(monkeypatch):
