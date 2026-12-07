@@ -7,6 +7,7 @@ import streamlit as st
 
 from shelftempo.comparison_ui import show_comparison
 from shelftempo.serving import (
+    DATABASE_URL_ENV,
     MAX_WINDOW_DAYS,
     ServingUnavailable,
     load_catalog,
@@ -94,13 +95,17 @@ def show_sales() -> None:
 st.set_page_config(page_title="ShelfTempo")
 st.title("ShelfTempo")
 st.write("Inventory replenishment policy simulator.")
-if os.getenv("SHELFTEMPO_LOCAL_SERVING") == "1":
+remote_serving = bool(os.getenv(DATABASE_URL_ENV))
+if remote_serving or os.getenv("SHELFTEMPO_LOCAL_SERVING") == "1":
     try:
         show_sales()
     except ServingUnavailable:
-        st.error(
-            "The local sales database is unavailable. Check Docker and rerun the app."
-        )
+        if remote_serving:
+            st.error("The sales database is unavailable. Try again shortly.")
+        else:
+            st.error(
+                "The local sales database is unavailable. Check Docker and rerun the app."
+            )
 else:
     st.info(
         "This preview is running. Scenario comparison will be available in a later version."

@@ -32,6 +32,13 @@ and select **Run comparison**. Use **Results view** to choose **Chart and table*
 or **Table only**. Both options include the policy summary and daily inventory
 table.
 
+For a local staging rehearsal, supply `SHELFTEMPO_DATABASE_URL` through the
+environment's secret mechanism. Use the pooled PostgreSQL URL for the staging
+reader and launch the app on loopback with the same Streamlit command. When
+configured, this URL selects the remote source. The app verifies the TLS
+certificate and hostname, requires channel binding, and reads in read-only
+transactions. Keep the URL out of source control and command history.
+
 See [the project summary](PROJECT_SUMMARY.md) for the verified foundation and
 remaining work. See [the accessibility plan](ACCESSIBILITY.md) for the
 keyboard, screen-reader, and contrast checks planned for the simulator.
