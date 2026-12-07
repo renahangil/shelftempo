@@ -1,14 +1,19 @@
-"""Read the published dataset from the dedicated local PostgreSQL container."""
+"""Read the active validated dataset from PostgreSQL."""
 
 import json
+import os
 import subprocess
 from dataclasses import dataclass
 from datetime import date, timedelta
+
+import certifi
+import psycopg
 
 from shelftempo.local_postgres import PSQL, variables
 
 
 MAX_WINDOW_DAYS = 366
+DATABASE_URL_ENV = "SHELFTEMPO_DATABASE_URL"
 
 CATALOG = """
 SELECT json_build_object('version', release.version, 'products', (
@@ -40,7 +45,7 @@ GROUP BY release.version;
 
 
 class ServingUnavailable(Exception):
-    """The local serving database could not be read."""
+    """The serving database could not be read."""
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,10 @@ class SalesDay:
 
 
 def _read_json(statement: str, **values):
+    database_url = os.getenv(DATABASE_URL_ENV)
+    if database_url:
+        return _read_remote_json(database_url, statement, values)
+
     query = (
         "BEGIN READ ONLY;\nSET LOCAL statement_timeout = '5s';\n"
         f"{statement}\nROLLBACK;\n"
@@ -79,6 +88,27 @@ def _read_json(statement: str, **values):
     except (OSError, subprocess.SubprocessError) as error:
         raise ServingUnavailable from error
     return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def _read_remote_json(database_url, statement, values):
+    for name in values:
+        statement = statement.replace(f":'{name}'", f"%({name})s")
+    try:
+        with psycopg.connect(
+            database_url,
+            connect_timeout=5,
+            sslmode="verify-full",
+            sslrootcert=certifi.where(),
+            channel_binding="require",
+        ) as connection:
+            connection.read_only = True
+            with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL statement_timeout = '5s'")
+                cursor.execute(statement, values or None)
+                row = cursor.fetchone()
+    except (psycopg.Error, ValueError):
+        raise ServingUnavailable from None
+    return row[0] if row is not None else None
 
 
 def load_catalog() -> Catalog | None:

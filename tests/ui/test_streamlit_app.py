@@ -3,13 +3,20 @@
 import json
 from datetime import date
 from pathlib import Path
+from unittest.mock import MagicMock
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from shelftempo import serving
 
 
 ENTRYPOINT = Path(__file__).resolve().parents[2] / "streamlit_app.py"
+
+
+@pytest.fixture(autouse=True)
+def clear_remote_serving(monkeypatch):
+    monkeypatch.delenv(serving.DATABASE_URL_ENV, raising=False)
 
 
 def test_baseline_renders(monkeypatch):
@@ -89,6 +96,54 @@ def test_database_unavailable(monkeypatch):
 
     assert not app.exception
     assert "local sales database is unavailable" in app.error[0].value
+
+
+def test_remote_window_uses_bound_parameters_and_read_only_tls(monkeypatch):
+    url = "postgresql://reader@staging-pooler.example.invalid/shelftempo"
+    monkeypatch.setenv(serving.DATABASE_URL_ENV, url)
+    connection = MagicMock()
+    connect = MagicMock()
+    connect.return_value.__enter__.return_value = connection
+    cursor = connection.cursor.return_value.__enter__.return_value
+    cursor.fetchone.return_value = ([["2026-01-02", 0, True]],)
+    monkeypatch.setattr(serving.psycopg, "connect", connect)
+
+    first, last = date(2026, 1, 2), date(2026, 1, 3)
+    code = "quote' and %"
+    assert serving.load_window("fixture", code, first, last) == (
+        serving.SalesDay(first, 0),
+        serving.SalesDay(last, None),
+    )
+    assert connection.read_only is True
+    connect.assert_called_once_with(
+        url,
+        connect_timeout=5,
+        sslmode="verify-full",
+        sslrootcert=serving.certifi.where(),
+        channel_binding="require",
+    )
+    query, values = cursor.execute.call_args.args
+    assert "%(stock_code)s" in query
+    assert code not in query
+    assert values == {
+        "release_version": "fixture",
+        "stock_code": code,
+        "first_day": first,
+        "last_day": last,
+    }
+
+
+def test_remote_database_failure_is_sanitized(monkeypatch):
+    monkeypatch.setenv(serving.DATABASE_URL_ENV, "postgresql://fixture")
+    monkeypatch.delenv("SHELFTEMPO_LOCAL_SERVING", raising=False)
+    connect = MagicMock(side_effect=serving.psycopg.OperationalError("private detail"))
+    monkeypatch.setattr(serving.psycopg, "connect", connect)
+
+    app = AppTest.from_file(str(ENTRYPOINT)).run()
+
+    connect.assert_called_once()
+    assert not app.exception
+    assert app.error[0].value == "The sales database is unavailable. Try again shortly."
 
 
 def test_comparison_controls_and_result_views(monkeypatch):
