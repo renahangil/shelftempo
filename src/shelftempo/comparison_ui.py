@@ -168,11 +168,12 @@ def _show_results(periodic: SimulationResult, fixed_lot: SimulationResult) -> No
     closing_stock = [[row.closing_stock for row in result.ledger] for result in results]
     if view == RESULT_VIEWS[0]:
         figure = go.Figure()
-        for name, units, dash, symbol in zip(
+        for name, units, dash, symbol, color in zip(
             POLICIES,
             closing_stock,
             ("solid", "dash"),
             ("circle", "diamond"),
+            ("#0068C9", "#A04E0A"),
             strict=True,
         ):
             figure.add_scatter(
@@ -180,7 +181,7 @@ def _show_results(periodic: SimulationResult, fixed_lot: SimulationResult) -> No
                 y=units,
                 name=name,
                 mode="lines+markers",
-                line={"dash": dash, "width": 3},
+                line={"dash": dash, "width": 3, "color": color},
                 marker={"symbol": symbol},
                 hovertemplate="%{x|%Y-%m-%d}: %{y} units",
             )

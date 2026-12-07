@@ -47,7 +47,11 @@ def show_sales() -> None:
         min_value=product.first_day,
         max_value=product.last_day,
         format="YYYY-MM-DD",
-        help=f"Select up to {MAX_WINDOW_DAYS} days, including both dates.",
+        help=(
+            f"Select up to {MAX_WINDOW_DAYS} days, including both dates. "
+            "With a keyboard, open the calendar, move with the arrow keys, "
+            "and press Enter on each date."
+        ),
         key=f"dates:{catalog.version}:{stock_code}",
     )
     if len(dates) != 2:
