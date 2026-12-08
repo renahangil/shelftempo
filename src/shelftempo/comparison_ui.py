@@ -1,10 +1,12 @@
 """Streamlit controls and results for the two replenishment policies."""
 
+from datetime import date
 from decimal import Decimal
 
 import plotly.graph_objects as go
 import streamlit as st
 
+from shelftempo.i18n import day_label, number, tr
 from shelftempo.simulation import (
     CostRates,
     DailyDemand,
@@ -25,63 +27,95 @@ def show_comparison(demand: tuple[DailyDemand, ...], sku: str, version: str) -> 
     """Run and display a comparison for a fully covered selection."""
     first_day, last_day = demand[0].day, demand[-1].day
     selection = (version, sku, first_day, last_day)
-    st.header("Compare replenishment policies")
-    with st.expander("Simulation assumptions and data source"):
+    st.header(tr("2 · Set shared inputs"))
+    with st.expander(tr("Simulation assumptions and data source")):
         st.write(
-            "Both policies use the same daily eligible sales as a proxy for demand. "
-            "Inventory, lost sales, supplier lead time, and costs are simulated. "
-            "The initial pipeline is empty, receipts arrive at the start of the day, "
-            "and orders are placed after demand is served. Unmet demand is lost."
-        )
-        st.write(
-            "Costs combine daily holding costs on closing inventory, fixed costs per "
-            "order, and penalties for lost units. The defaults are illustrative."
+            tr(
+                "Both policies use eligible sales as a proxy for demand. The initial pipeline is empty. Deliveries arrive before sales and orders are placed after sales. Unmet units are lost. Inventory, lead time and costs are simulated."
+            )
         )
         st.markdown(
-            "Source: Daqing Chen, *Online Retail II*, UCI Machine Learning Repository. "
-            "[DOI 10.24432/C5CG6D](https://doi.org/10.24432/C5CG6D) · "
-            "[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). "
-            "Eligible sales are aggregated by SKU and date."
+            tr("Source")
+            + ": Daqing Chen, *Online Retail II* · [UCI](https://doi.org/10.24432/C5CG6D) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
         )
 
-    with st.form("scenario"):
-        st.subheader("Shared inputs")
-        stock, lead = st.columns(2)
-        initial_stock = stock.number_input(
-            "Initial stock (units)", min_value=0, value=10
-        )
-        lead_time = lead.number_input(
-            "Lead time (days)", min_value=1, value=2, key="lead_time"
-        )
-        holding, ordering, lost_sales = st.columns(3)
-        holding_rate = holding.number_input(
-            "Holding cost per unit-day", min_value=0.0, value=0.25, step=0.01
-        )
-        order_rate = ordering.number_input(
-            "Fixed cost per order", min_value=0.0, value=2.50, step=0.01
-        )
-        lost_rate = lost_sales.number_input(
-            "Penalty per lost unit", min_value=0.0, value=3.00, step=0.01
-        )
-        st.caption("Costs are in illustrative currency units.")
+    stock, lead = st.columns(2)
+    initial_stock = stock.number_input(
+        tr("Initial stock (units)"), min_value=0, value=10, key="initial_stock"
+    )
+    lead_time = lead.number_input(
+        tr("Lead time (days)"),
+        min_value=1,
+        value=2,
+        key="lead_time",
+        help=tr("Days between placing an order and receiving it."),
+    )
+    holding, ordering, lost_sales = st.columns(3)
+    holding_rate = holding.number_input(
+        tr("Holding cost per unit-day"),
+        min_value=0.0,
+        value=0.25,
+        step=0.01,
+        key="holding",
+    )
+    order_rate = ordering.number_input(
+        tr("Fixed cost per order"), min_value=0.0, value=2.50, step=0.01, key="ordering"
+    )
+    lost_rate = lost_sales.number_input(
+        tr("Penalty per lost unit"), min_value=0.0, value=3.00, step=0.01, key="lost"
+    )
+    st.caption(tr("Costs are in illustrative currency units."))
 
-        periodic, fixed_lot = st.columns(2)
-        periodic.subheader(PERIODIC)
-        first_review = periodic.date_input(
-            "First review date", first_day, min_value=first_day, max_value=last_day
+    st.header(tr("3 · Configure policies"))
+    periodic, fixed_lot = st.columns(2)
+    periodic.subheader(tr(PERIODIC))
+    first_review = periodic.date_input(
+        tr("First review date"),
+        first_day,
+        min_value=first_day,
+        max_value=last_day,
+        key=f"review:{first_day}:{last_day}",
+    )
+    interval = periodic.number_input(
+        tr("Review interval (days)"), min_value=1, value=3, key="interval"
+    )
+    target = periodic.number_input(
+        tr("Order-up-to target (units)"), min_value=0, value=19, key="target"
+    )
+    fixed_lot.subheader(tr(FIXED_LOT))
+    reorder_point = fixed_lot.number_input(
+        tr("Reorder point (units)"), min_value=0, value=9, key="point"
+    )
+    lot_size = fixed_lot.number_input(
+        tr("Order lot size (units)"), min_value=1, value=12, key="lot"
+    )
+    periodic.caption(
+        tr(
+            "Review every {days} days and replenish up to {units} units.",
+            days=interval,
+            units=target,
         )
-        interval = periodic.number_input("Review interval (days)", min_value=1, value=3)
-        target = periodic.number_input(
-            "Order-up-to target (units)", min_value=0, value=19
+    )
+    fixed_lot.caption(
+        tr(
+            "Order {lot} units when the inventory position reaches {point} units or less.",
+            lot=lot_size,
+            point=reorder_point,
         )
-        fixed_lot.subheader(FIXED_LOT)
-        reorder_point = fixed_lot.number_input(
-            "Reorder point (units)", min_value=0, value=9
-        )
-        lot_size = fixed_lot.number_input(
-            "Order lot size (units)", min_value=1, value=12
-        )
-        submitted = st.form_submit_button("Run comparison", type="primary")
+    )
+    settings = (
+        initial_stock,
+        lead_time,
+        holding_rate,
+        order_rate,
+        lost_rate,
+        first_review,
+        interval,
+        target,
+        reorder_point,
+        lot_size,
+    )
+    submitted = st.button(tr("Run comparison"), type="primary")
 
     if submitted:
         st.session_state.pop("comparison", None)
@@ -102,18 +136,27 @@ def show_comparison(demand: tuple[DailyDemand, ...], sku: str, version: str) -> 
             results = tuple(
                 simulate(demand, policy, **common_inputs) for policy in policies
             )
-        except ValueError as error:
-            st.error(f"Check the scenario inputs: {error}.")
+        except ValueError:
+            st.error(tr("Check the scenario inputs."))
         except OverflowError:
-            st.error("The lead time exceeds the supported calendar range.")
+            st.error(tr("The lead time exceeds the supported calendar range."))
         else:
-            st.session_state.comparison = (selection, results)
+            st.session_state.comparison = (selection, results, settings)
 
     saved = st.session_state.get("comparison")
     if saved is not None and saved[0] == selection:
-        st.header("Comparison results")
+        if saved[2] != settings:
+            st.info(tr("Settings changed. Run comparison again to update results."))
+            return
+        st.header(tr("4 · Interpret results"))
         st.caption(
-            f"SKU {sku} · {first_day} to {last_day} · Dataset version: {version}"
+            tr(
+                "SKU {sku} · {start} to {end} · Dataset version: {version}",
+                sku=sku,
+                start=day_label(first_day),
+                end=day_label(last_day),
+                version=version,
+            )
         )
         _show_results(*saved[1])
 
@@ -122,28 +165,44 @@ def _show_results(periodic: SimulationResult, fixed_lot: SimulationResult) -> No
     results = (periodic, fixed_lot)
     metrics = [result.metrics for result in results]
     fill_rates = [
-        f"{metric.fill_rate:.2%}" if metric.fill_rate is not None else "N/A"
+        number(metric.fill_rate, ".2%") if metric.fill_rate is not None else "N/A"
         for metric in metrics
     ]
     if periodic.metrics.fill_rate is None:
         st.write(
-            "Total demand is zero. Unit fill rate is unavailable for both policies."
+            tr("Total demand is zero. Unit fill rate is unavailable for both policies.")
         )
     else:
         st.write(
-            f"Unit fill rate: {PERIODIC} {fill_rates[0]}, {FIXED_LOT} {fill_rates[1]}."
+            tr(
+                "Service difference (periodic minus fixed lot): {delta} percentage points.",
+                delta=number(
+                    (metrics[0].fill_rate - metrics[1].fill_rate) * 100, "+.2f"
+                ),
+            )
         )
+    st.write(
+        tr(
+            "Compared with the fixed-lot policy, periodic review changes average stock by {stock} units and simulated cost by {cost} currency units. Zero means a tie.",
+            stock=number(
+                metrics[0].mean_closing_stock - metrics[1].mean_closing_stock, "+.1f"
+            ),
+            cost=number(metrics[0].total_cost - metrics[1].total_cost, "+.2f"),
+        )
+    )
     st.table(
         [
             {
-                "Policy": name,
-                "Unit fill rate": fill_rate,
-                "Lost units": metric.lost_units,
-                "Days with unmet demand": metric.days_with_lost_sales,
-                "Mean closing stock (units)": f"{metric.mean_closing_stock:.1f}",
-                "Orders placed": metric.order_count,
-                "Closing pipeline (units)": metric.closing_pipeline_units,
-                "Modeled cost (currency units)": f"{metric.total_cost:.2f}",
+                tr("Policy"): tr(name),
+                tr("Unit fill rate"): fill_rate,
+                tr("Lost units"): metric.lost_units,
+                tr("Days with unmet demand"): metric.days_with_lost_sales,
+                tr("Mean closing stock (units)"): number(
+                    metric.mean_closing_stock, ".1f"
+                ),
+                tr("Orders placed"): metric.order_count,
+                tr("Closing pipeline (units)"): metric.closing_pipeline_units,
+                tr("Modeled cost (currency units)"): number(metric.total_cost, ".2f"),
             }
             for name, fill_rate, metric in zip(
                 POLICIES, fill_rates, metrics, strict=True
@@ -152,16 +211,20 @@ def _show_results(periodic: SimulationResult, fixed_lot: SimulationResult) -> No
         hide_index=True,
     )
 
-    st.subheader("Daily simulated closing inventory")
+    st.subheader(tr("Daily simulated closing inventory"))
     if "_results_view" not in st.session_state:
         st.session_state._results_view = st.session_state.get(
             "results_view", RESULT_VIEWS[0]
         )
+    view_labels = {option: tr(option) for option in RESULT_VIEWS}
     view = st.radio(
-        "Results view",
+        tr("Results view"),
         RESULT_VIEWS,
+        format_func=view_labels.__getitem__,
         key="_results_view",
-        help="The table lists the same daily closing inventory values as the chart.",
+        help=tr(
+            "The table lists the same daily closing inventory values as the chart."
+        ),
     )
     st.session_state.results_view = view
     dates = [row.day.isoformat() for row in periodic.ledger]
@@ -179,25 +242,31 @@ def _show_results(periodic: SimulationResult, fixed_lot: SimulationResult) -> No
             figure.add_scatter(
                 x=dates,
                 y=units,
-                name=name,
+                name=tr(name),
                 mode="lines+markers",
                 line={"dash": dash, "width": 3, "color": color},
                 marker={"symbol": symbol},
-                hovertemplate="%{x|%Y-%m-%d}: %{y} units",
+                hovertemplate="%{x}: %{y} " + tr("units"),
             )
         figure.update_layout(
-            xaxis={"title": "Date", "type": "date"},
-            yaxis={"title": "Closing inventory (units)", "rangemode": "tozero"},
+            xaxis={"title": tr("Date"), "type": "date"},
+            yaxis={"title": tr("Closing inventory (units)"), "rangemode": "tozero"},
             legend={"orientation": "h", "y": 1.12},
             margin={"t": 40},
         )
         st.plotly_chart(
             figure,
-            alt="Daily closing inventory for both policies. The same values follow in the table.",
+            alt=tr(
+                "Daily closing inventory for both policies. The same values follow in the table."
+            ),
         )
     st.table(
         [
-            {"Date": day, f"{PERIODIC} (units)": first, f"{FIXED_LOT} (units)": second}
+            {
+                tr("Date"): day_label(date.fromisoformat(day)),
+                f"{tr(PERIODIC)} ({tr('units')})": first,
+                f"{tr(FIXED_LOT)} ({tr('units')})": second,
+            }
             for day, first, second in zip(dates, *closing_stock, strict=True)
         ],
         hide_index=True,

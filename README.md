@@ -1,9 +1,8 @@
-# ShelfTempo
+![ShelfTempo — Inventory replenishment simulator](assets/brand/readme-banner.png)
 
-ShelfTempo is an inventory replenishment policy simulator in development.
-The local simulator replays two replenishment policies on the same SKU history
-to compare service, inventory, and modeled cost. The default preview starts
-without database credentials.
+**[Open the simulator](https://shelftempo.streamlit.app/)**
+
+Compare two replenishment policies on the same sales history. Choose a product and period, set shared assumptions, and compare service, average stock and simulated cost. Historical sales approximate demand. The application opens in English and also offers Brazilian Portuguese and Spanish. Product descriptions retain their original language.
 
 ## Run the preview locally
 
