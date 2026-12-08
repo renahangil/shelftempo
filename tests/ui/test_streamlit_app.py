@@ -25,10 +25,8 @@ def test_baseline_renders(monkeypatch):
     app = AppTest.from_file(str(ENTRYPOINT)).run()
 
     assert not app.exception
-    assert [title.value for title in app.title] == ["ShelfTempo"]
-    assert [block.value for block in app.markdown] == [
-        "Inventory replenishment policy simulator."
-    ]
+    assert app.selectbox(key="language").value == "English"
+    assert "Compare how two ordering rules" in app.markdown[0].value
     assert "This preview is running." in app.info[0].value
 
 
@@ -53,13 +51,13 @@ def test_sales_selection_preserves_zero_and_signals_unavailable_days(monkeypatch
     monkeypatch.setattr(serving, "_read_json", read_json)
     app = AppTest.from_file(str(ENTRYPOINT)).run()
     assert not app.exception
-    assert app.selectbox[0].label == "SKU"
+    assert app.selectbox[1].label == "SKU"
     assert not queries
-    app.selectbox[0].set_value("A").run()
+    app.selectbox[1].set_value("A").run()
     app.date_input[0].set_value((date(2026, 1, 2), date(2026, 1, 5))).run()
 
     assert not app.exception
-    assert app.caption[0].value == "Dataset version: fixture"
+    assert app.caption[1].value == "Dataset version: fixture"
     assert queries[-1] == {
         "release_version": "fixture",
         "stock_code": "A",
@@ -83,7 +81,7 @@ def test_no_active_release(monkeypatch):
 
     assert not app.exception
     assert app.info[0].value == "No validated dataset release is active."
-    assert not app.selectbox
+    assert len(app.selectbox) == 1
 
 
 def test_database_unavailable(monkeypatch):
@@ -155,7 +153,7 @@ def test_remote_catalog_is_cached_across_app_sessions(monkeypatch):
             app = AppTest.from_file(str(ENTRYPOINT)).run()
             assert not app.exception
             assert not app.error
-            assert app.selectbox[0].options == ["A · Product A"]
+            assert app.selectbox[1].options == ["A · Product A"]
         assert len(calls) == 1
     finally:
         st.cache_data.clear()
@@ -188,11 +186,28 @@ def test_comparison_controls_and_result_views(monkeypatch):
 
     monkeypatch.setattr(serving, "_read_json", read_json)
     app = AppTest.from_file(str(ENTRYPOINT)).run()
-    app.selectbox[0].set_value("A").run()
+    app.selectbox[1].set_value("A").run()
     assert len(app.table) == 1
 
-    app.number_input(key="lead_time").set_value(1)
+    app.number_input(key="lead_time").set_value(1).run()
+    app.selectbox(key="language").set_value("Português (Brasil)").run()
+    assert app.number_input(key="lead_time").value == 1
+    assert app.selectbox[1].value == "A"
+    assert app.button[0].label == "Comparar políticas"
     app.button[0].click().run()
+    assert not app.exception
+    assert app.table[1].value["Custo simulado (unidades monetárias)"].tolist() == [
+        "7,25",
+        "7,00",
+    ]
+    app.selectbox(key="language").set_value("Español").run()
+    assert not app.exception
+    assert app.table[1].value["Costo simulado (unidades monetarias)"].tolist() == [
+        "7,25",
+        "7,00",
+    ]
+    assert app.selectbox[1].options == ["A · Product A"]
+    app.selectbox(key="language").set_value("English").run()
     assert not app.exception
     assert app.table[1].value["Unit fill rate"].tolist() == ["100.00%", "100.00%"]
     assert app.table[1].value["Modeled cost (currency units)"].tolist() == [
@@ -231,7 +246,7 @@ def test_zero_demand_displays_unavailable_fill_rates(monkeypatch):
 
     monkeypatch.setattr(serving, "_read_json", read_json)
     app = AppTest.from_file(str(ENTRYPOINT)).run()
-    app.selectbox[0].set_value("A").run()
+    app.selectbox[1].set_value("A").run()
     app.button[0].click().run()
 
     assert not app.exception
