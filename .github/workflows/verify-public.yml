@@ -1,0 +1,69 @@
+name: Verify public ShelfTempo app
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  verify-public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: pip install playwright && playwright install --with-deps chromium
+      - name: Verify anonymous product access and localization
+        run: |
+          python - <<'PY'
+          import time
+          from playwright.sync_api import sync_playwright, expect
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              page = browser.new_page(viewport={"width":1280,"height":900})
+              url = "https://shelftempo.streamlit.app/"
+              page.goto(url, wait_until="domcontentloaded", timeout=90000)
+              deadline = time.monotonic() + 220
+              last_reload = time.monotonic()
+              while time.monotonic() < deadline:
+                  view = next((f for f in page.frames if f.get_by_role("combobox",name="Language / Idioma").count()),None)
+                  if view:
+                      break
+                  for f in page.frames:
+                      for name in ("Yes, get this app back up!", "Wake up"):
+                          button = f.get_by_role("button",name=name,exact=True)
+                          if button.count() and button.first.is_visible():
+                              button.first.click(timeout=5000)
+                  if time.monotonic() - last_reload > 30:
+                      for frame in page.frames:
+                          if "shelftempo.streamlit.app" in frame.url:
+                              print("Public view:", frame.locator("body").inner_text(timeout=5000)[:650],flush=True)
+                      page.reload(wait_until="domcontentloaded")
+                      last_reload = time.monotonic()
+                  page.wait_for_timeout(4000)
+              else:
+                  from urllib.parse import urlsplit
+                  print("Page title:",page.title(),"hosts:",[urlsplit(f.url).hostname for f in page.frames])
+                  raise RuntimeError("The public app did not expose the language selector")
+              language = view.get_by_role("combobox",name="Language / Idioma")
+              expect(language).to_have_value("English")
+              sku = view.get_by_role("combobox",name="SKU")
+              expect(sku).to_be_visible(timeout=30000)
+              sku.click()
+              sku.fill("17129D")
+              view.get_by_role("option").filter(has_text="17129D").first.click()
+              expect(view.get_by_role("group",name="Sales date range start date")).to_be_visible()
+              for option,heading in [("Português (Brasil)","1 · Escolha o histórico"),("Español","1 · Elige el historial")]:
+                  language.scroll_into_view_if_needed()
+                  page.wait_for_timeout(500)
+                  language.focus()
+                  language.press("ArrowDown")
+                  opts = view.get_by_role("option").filter(has_text=option)
+                  if opts.count():
+                      opts.first.click()
+                  else:
+                      language.fill("Port" if option.startswith("Port") else "Esp")
+                      language.press("ArrowDown")
+                      language.press("Enter")
+                  expect(view.get_by_text(heading,exact=True)).to_be_visible()
+                  assert "17129D" in sku.input_value()
+              browser.close()
+          PY
