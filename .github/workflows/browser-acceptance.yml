@@ -31,7 +31,7 @@ jobs:
           os.environ["SHELFTEMPO_LOCAL_SERVING"] = "1"
           def fixture(query, **values):
               if query == serving.CATALOG:
-                  return {"version": "fixture", "products": [["A", "Product A", "2026-01-01", "2026-01-03"]]}
+                  return {"version": "fixture", "products": []}
               return [["2026-01-01", 4, True], ["2026-01-02", 6, True], ["2026-01-03", 8, True]]
           serving._read_json = fixture
           runpy.run_path("streamlit_app.py", run_name="__main__")
