@@ -1,0 +1,77 @@
+name: ShelfTempo browser acceptance
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          pip install -r requirements.txt playwright
+          python -m playwright install --with-deps chromium
+      - name: Exercise desktop and mobile using synthetic data
+        run: |
+          cat > qa_preview.py <<'PY'
+          import os, runpy
+          from shelftempo import serving
+          os.environ["SHELFTEMPO_LOCAL_SERVING"] = "1"
+          def fixture(query, **values):
+              if query == serving.CATALOG:
+                  return {"version": "fixture", "products": [["A", "Product A", "2026-01-01", "2026-01-02"]]}
+              return [["2026-01-01", 4, True], ["2026-01-02", 6, True]]
+          serving._read_json = fixture
+          runpy.run_path("streamlit_app.py", run_name="__main__")
+          PY
+          python -m streamlit run qa_preview.py --server.headless true --server.address 127.0.0.1 --server.port 8501 > /tmp/shelftempo.log 2>&1 &
+          for i in {1..30}; do curl -fsS http://127.0.0.1:8501/_stcore/health && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8501/_stcore/health || { cat /tmp/shelftempo.log; exit 1; }
+          mkdir evidence
+          python - <<'PY'
+          from playwright.sync_api import sync_playwright, expect
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              for width,height in [(1280,900),(390,844)]:
+                  page = browser.new_page(viewport={"width":width,"height":height})
+                  page.goto("http://127.0.0.1:8501")
+                  expect(page.get_by_text("1 · Choose history",exact=True)).to_be_visible()
+                  expect(page.get_by_role("combobox",name="Language / Idioma")).to_have_value("English")
+                  page.get_by_role("combobox").nth(1).click()
+                  page.get_by_role("option").filter(has_text="Product A").click()
+                  page.get_by_role("button",name="Run comparison").click()
+                  expect(page.get_by_text("4 · Interpret results",exact=True)).to_be_visible()
+                  for lang,result in [("Português (Brasil)","4 · Interprete os resultados"),("Español","4 · Interpreta los resultados")]:
+                      page.wait_for_timeout(1000)
+                      picker = page.get_by_role("combobox",name="Language / Idioma")
+                      picker.scroll_into_view_if_needed()
+                      page.wait_for_timeout(500)
+                      picker.focus()
+                      picker.press("ArrowDown")
+                      page.wait_for_timeout(300)
+                      print("Picker:",picker.evaluate("(e)=>e.outerHTML"),"options:",page.get_by_role("option").all_text_contents(),flush=True)
+                      opts = page.get_by_role("option").filter(has_text=lang)
+                      if opts.count():
+                          opts.first.click()
+                      else:
+                          picker.fill("Port" if lang.startswith("Port") else "Esp")
+                          picker.press("ArrowDown")
+                          picker.press("Enter")
+                      expect(page.get_by_text(result,exact=True)).to_be_visible()
+                      expect(page.get_by_role("combobox",name="SKU")).to_have_value("A · Product A")
+                  assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                  page.screenshot(path=f"evidence/{width}.png",full_page=True)
+                  page.close()
+              browser.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-evidence
+          path: evidence/

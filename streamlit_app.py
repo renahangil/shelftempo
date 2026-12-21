@@ -1,7 +1,7 @@
 """Entry point for the ShelfTempo preview."""
 
 import os
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import streamlit as st
@@ -11,6 +11,7 @@ from shelftempo.i18n import LANGUAGES, day_label, tr
 from shelftempo.serving import (
     DATABASE_URL_ENV,
     MAX_WINDOW_DAYS,
+    Catalog,
     ServingUnavailable,
     load_catalog,
     load_window,
@@ -23,35 +24,64 @@ def load_remote_catalog():
     return load_catalog()
 
 
-def show_sales() -> None:
-    st.header(tr("1 · Choose history"))
-    catalog = load_remote_catalog() if remote_serving else load_catalog()
-    if catalog is None:
-        st.info(tr("No validated dataset release is active."))
-        return
-
-    st.caption(tr("Dataset version: {version}", version=catalog.version))
-    if not catalog.products:
-        st.info(tr("No products with daily sales data are available."))
-        return
-
+def select_history(catalog: Catalog) -> tuple[str, date, date] | None:
     products = {product.stock_code: product for product in catalog.products}
+    previous_version, previous_sku, previous_dates = st.session_state.get(
+        "history_selection", (catalog.version, None, ())
+    )
+    release_changed = previous_version != catalog.version
+    sku_key = f"sku:{catalog.version}"
+    if release_changed and previous_sku is not None:
+        if previous_sku in products:
+            st.session_state[sku_key] = previous_sku
+        else:
+            st.warning(
+                tr(
+                    "The selected product is unavailable in the new dataset. Choose another product."
+                )
+            )
+    if not products:
+        st.session_state.history_selection = (catalog.version, None, ())
+        st.info(tr("No products with daily sales data are available."))
+        return None
+
     stock_code = st.selectbox(
         "SKU",
         options=list(products),
         index=None,
         placeholder=tr("Choose a product"),
         format_func=lambda code: f"{code} · {products[code].label}",
-        key=f"sku:{catalog.version}",
+        key=sku_key,
     )
     if stock_code is None:
-        return
+        st.session_state.history_selection = (catalog.version, None, ())
+        return None
 
     product = products[stock_code]
     initial_days = min(29, (product.last_day - product.first_day).days)
+    initial_dates: tuple[date, ...] = (
+        product.first_day,
+        product.first_day + timedelta(days=initial_days),
+    )
+    if stock_code == previous_sku:
+        initial_dates = previous_dates
+        if release_changed and not (
+            len(previous_dates) == 2
+            and product.first_day
+            <= previous_dates[0]
+            <= previous_dates[1]
+            <= product.last_day
+            and (previous_dates[1] - previous_dates[0]).days < MAX_WINDOW_DAYS
+        ):
+            initial_dates = ()
+            st.warning(
+                tr(
+                    "The selected period is unavailable in the new dataset. Choose a new date range."
+                )
+            )
     dates = st.date_input(
         tr("Sales date range"),
-        (product.first_day, product.first_day + timedelta(days=initial_days)),
+        initial_dates,
         min_value=product.first_day,
         max_value=product.last_day,
         format="YYYY-MM-DD",
@@ -61,18 +91,40 @@ def show_sales() -> None:
         ),
         key=f"dates:{catalog.version}:{stock_code}",
     )
+    st.session_state.history_selection = (catalog.version, stock_code, dates)
     if len(dates) != 2:
         st.info(tr("Select both a start and an end date."))
-        return
+        return None
     first_day, last_day = dates
     if not 0 <= (last_day - first_day).days < MAX_WINDOW_DAYS:
         st.warning(tr("Choose a range of 1 to {limit} days.", limit=MAX_WINDOW_DAYS))
+        return None
+    return stock_code, first_day, last_day
+
+
+def show_sales() -> None:
+    refreshing_catalog = st.session_state.pop("refreshing_catalog", False)
+    st.header(tr("1 · Choose history"))
+    catalog = load_remote_catalog() if remote_serving else load_catalog()
+    if catalog is None:
+        st.info(tr("No validated dataset release is active."))
         return
 
+    st.caption(tr("Dataset version: {version}", version=catalog.version))
+    selection = select_history(catalog)
+    if selection is None:
+        return
+
+    stock_code, first_day, last_day = selection
     days = load_window(catalog.version, stock_code, first_day, last_day)
     if days is None:
+        if remote_serving:
+            load_remote_catalog.clear()
+            if not refreshing_catalog:
+                st.session_state.refreshing_catalog = True
+                st.rerun()
         st.warning(
-            tr("The active dataset changed. Rerun the app to load the new release.")
+            tr("The active dataset changed while loading sales. Try again shortly.")
         )
         return
 

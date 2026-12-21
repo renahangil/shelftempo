@@ -172,6 +172,133 @@ def test_remote_database_failure_is_sanitized(monkeypatch):
     assert app.error[0].value == "The sales database is unavailable. Try again shortly."
 
 
+@pytest.fixture
+def remote_release(monkeypatch):
+    monkeypatch.setenv(serving.DATABASE_URL_ENV, "postgresql://fixture")
+    fixture = {
+        "version": "first",
+        "products": [["A", "Product A", "2026-01-01", "2026-01-05"]],
+    }
+
+    def read_json(query, **values):
+        if query == serving.CATALOG:
+            return fixture
+        assert query == serving.WINDOW
+        if values["release_version"] != fixture["version"]:
+            return None
+        offset = values["last_day"].toordinal() - values["first_day"].toordinal()
+        return [
+            [
+                date.fromordinal(values["first_day"].toordinal() + day).isoformat(),
+                4,
+                True,
+            ]
+            for day in range(offset + 1)
+        ]
+
+    read = MagicMock(side_effect=read_json)
+    monkeypatch.setattr(serving, "_read_json", read)
+    st.cache_data.clear()
+    app = AppTest.from_file(str(ENTRYPOINT)).run()
+    app.selectbox[1].set_value("A").run()
+    try:
+        yield app, fixture, read
+    finally:
+        st.cache_data.clear()
+
+
+def test_remote_catalog_refresh_preserves_valid_selection(remote_release):
+    app, fixture, read = remote_release
+    selection = (date(2026, 1, 2), date(2026, 1, 3))
+    app.date_input[0].set_value(selection).run()
+    read.reset_mock()
+
+    fixture.update(
+        version="second",
+        products=[["A", "Updated product", "2026-01-02", "2026-01-04"]],
+    )
+    app.run()
+
+    assert not app.exception
+    assert not app.warning
+    assert app.caption[1].value == "Dataset version: second"
+    assert app.selectbox[1].value == "A"
+    assert app.selectbox[1].options == ["A · Updated product"]
+    assert app.date_input[0].value == selection
+    assert app.table[0].value["Eligible sales (units)"].tolist() == ["4", "4"]
+    stale_window, catalog, fresh_window = read.call_args_list
+    assert stale_window.kwargs["release_version"] == "first"
+    assert catalog.args == (serving.CATALOG,)
+    assert fresh_window.kwargs == {**stale_window.kwargs, "release_version": "second"}
+
+    app.run()
+    assert app.date_input[0].value == selection
+    assert read.call_count == 4
+
+
+@pytest.mark.parametrize(
+    ("new_product", "expected_sku", "warning"),
+    [
+        (["B", "Product B", "2026-01-01", "2026-01-05"], None, "selected product"),
+        (["A", "Product A", "2026-01-03", "2026-01-05"], "A", "selected period"),
+    ],
+)
+def test_remote_catalog_refresh_revalidates_selection(
+    remote_release, new_product, expected_sku, warning
+):
+    app, fixture, read = remote_release
+    read.reset_mock()
+    fixture.update(version="second", products=[new_product])
+    app.run()
+
+    assert not app.exception
+    assert app.caption[1].value == "Dataset version: second"
+    assert app.selectbox[1].value == expected_sku
+    assert warning in app.warning[0].value
+    assert not app.table
+    assert read.call_count == 2
+    if expected_sku:
+        assert app.date_input[0].value == ()
+        app.run()
+        assert app.date_input[0].value == ()
+        assert not app.table
+        app.date_input[0].set_value((date(2026, 1, 3), date(2026, 1, 4))).run()
+        assert app.table
+
+
+def test_remote_catalog_refresh_retries_only_once(remote_release):
+    app, fixture, read = remote_release
+    read.reset_mock()
+    fixture["version"] = "second"
+    read.side_effect = [None, fixture, None]
+
+    app.run()
+
+    assert not app.exception
+    assert app.warning[0].value == (
+        "The active dataset changed while loading sales. Try again shortly."
+    )
+    assert [call.args[0] for call in read.call_args_list] == [
+        serving.WINDOW,
+        serving.CATALOG,
+        serving.WINDOW,
+    ]
+    assert not app.table
+
+
+def test_remote_catalog_refresh_failure_is_sanitized(remote_release):
+    app, _, read = remote_release
+    read.reset_mock()
+    read.side_effect = [None, serving.ServingUnavailable("private detail")]
+
+    app.run()
+
+    assert not app.exception
+    assert app.error[0].value == "The sales database is unavailable. Try again shortly."
+    assert read.call_count == 2
+    assert not app.table
+
+
 def test_comparison_controls_and_result_views(monkeypatch):
     monkeypatch.setenv("SHELFTEMPO_LOCAL_SERVING", "1")
     first, last = date(2026, 1, 1), date(2026, 1, 2)
