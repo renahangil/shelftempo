@@ -21,3 +21,14 @@ uv run --no-sync python -m pytest -q tests
 The PostgreSQL integration test owns and removes a disposable Compose
 project. See the [local database runbook](docs/operations/local-databases.md)
 and the [migration guide](migrations/README.md).
+
+For pull requests targeting `main`, review the `validation` and `browser`
+jobs before approving the merge. The browser job runs Chromium against
+Streamlit with synthetic sales and checks the desktop comparison in English,
+Portuguese, and Spanish. Pull requests targeting `staging`, pushes to `main`
+or `staging`, and manual browser runs also exercise the mobile viewport. The
+browser job uploads screenshots for the viewports it exercises.
+
+The PR workflows skip Markdown-only changes. Push workflows skip root
+README-only changes. The public production smoke test is a separate manual
+workflow to run after an approved promotion.
