@@ -23,7 +23,9 @@ point, and the Phase 1A artifacts in `docs/validation/neon/`.
    If the branch has no key, search by component, parent, and intended outcome
    before creating a Task. Phases 0 and 1 use
    [PP-3](https://renahangil.atlassian.net/browse/PP-3). Use
-   [the Jira templates](docs/JIRA_PROMPTS_PP.md).
+   [the Jira templates](docs/JIRA_PROMPTS_PP.md). Set Renahan Gil as Assignee
+   on every card you create unless he specifies another assignee. Use the
+   matching account for the Jira site and verify the saved assignment.
 4. Resume from the last verified result. Check the working-tree diff and
    recorded blockers before repeating work. If Jira is unavailable, keep a
    private record of pending updates and continue independent local work.
@@ -63,10 +65,15 @@ pause publication and review the exposure with the owner.
 In Jira, record the command or procedure, expected and observed results, test
 scope, blockers, and commit or PR when available. Sanitize output and keep
 credentials, private plans, personal paths, and raw source data out of shared
-evidence. Verify Jira writes before retrying. Move reviewable work to In
-Validation and close routine Tasks when their criteria and evidence are
-complete. Check the final resolution and parent. Report the Task key, verified
-result, and next action at each checkpoint.
+evidence. Verify Jira writes before retrying. Keep each card in sync with the
+work as it progresses. Move it to Ready to Start when prerequisites are met,
+In Progress when work begins, and In Validation when the deliverable and
+evidence are ready for review. Use the transitions available for the card and
+verify the resulting status. Record blockers when they arise and return the
+card to active work when validation finds issues. Close routine Tasks when
+their criteria, evidence, and required approvals are complete. Check the final
+resolution and parent. Report the Task key, verified result, and next action
+at each checkpoint.
 
 Continue authorized reversible work. Ask the owner before changing
 configuration, crossing a plan approval gate, making material scope or
