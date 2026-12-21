@@ -51,9 +51,17 @@ MESSAGES = {
         "Escolha um período de 1 a {limit} dias.",
         "Elige un período de 1 a {limit} días.",
     ),
-    "The active dataset changed. Rerun the app to load the new release.": (
-        "A versão dos dados mudou. Recarregue a página para usar a nova versão.",
-        "La versión de los datos cambió. Recarga la página para usar la nueva versión.",
+    "The active dataset changed while loading sales. Try again shortly.": (
+        "A versão dos dados mudou durante a leitura das vendas. Tente novamente em breve.",
+        "La versión de los datos cambió durante la carga de las ventas. Inténtalo de nuevo en breve.",
+    ),
+    "The selected product is unavailable in the new dataset. Choose another product.": (
+        "O produto selecionado está indisponível na nova versão dos dados. Escolha outro produto.",
+        "El producto seleccionado no está disponible en la nueva versión de los datos. Elige otro producto.",
+    ),
+    "The selected period is unavailable in the new dataset. Choose a new date range.": (
+        "O período selecionado está indisponível na nova versão dos dados. Escolha outro período.",
+        "El período seleccionado no está disponible en la nueva versión de los datos. Elige otro intervalo.",
     ),
     "Sales data is unavailable for {missing} of {total} days.": (
         "Faltam dados de vendas em {missing} de {total} dias.",
